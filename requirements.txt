@@ -9,3 +9,7 @@ python-docx>=1.1.0
 pymilvus>=2.3.0
 dashscope>=1.19.0
 pywin32>=306; sys_platform == "win32"
+easyocr>=1.7.0
+pymupdf>=1.23.0
+Pillow>=10.0.0
+torch>=2.0.0

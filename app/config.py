@@ -22,10 +22,16 @@ class Settings(BaseSettings):
     chunk_overlap: int = 50
     default_top_k: int = 5
     upload_dir: str = "data/uploads"
+    ocr_languages: str = "ch_sim,en"
+    ocr_pdf_dpi: int = 200
 
     @property
     def milvus_connection_args(self) -> dict:
         return {"host": self.milvus_host, "port": self.milvus_port}
+
+    @property
+    def ocr_language_list(self) -> list[str]:
+        return [lang.strip() for lang in self.ocr_languages.split(",") if lang.strip()]
 
 
 @lru_cache

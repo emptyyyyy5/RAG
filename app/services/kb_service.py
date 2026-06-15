@@ -37,7 +37,21 @@ class KnowledgeBaseService:
         text_splitter = RecursiveCharacterTextSplitter(
             chunk_size=settings.chunk_size,
             chunk_overlap=settings.chunk_overlap,
-            separators=["\n\n", "\n", "。", "；", "，", " ", ""],
+            separators=[
+                "\n第",
+                "\n一、",
+                "\n二、",
+                "\n三、",
+                "\n（一）",
+                "\n（二）",
+                "\n\n",
+                "\n",
+                "。",
+                "；",
+                "，",
+                " ",
+                "",
+            ],
         )
         chunks = text_splitter.split_documents(load_result.documents)
 

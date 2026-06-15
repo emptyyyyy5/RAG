@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>金融制度 RAG 问答系统</title>
+  <link rel="stylesheet" href="/static/css/style.css" />
+</head>
+<body>
+  <div class="app">
+    <header class="header">
+      <div class="header-brand">
+        <div class="logo">RAG</div>
+        <div>
+          <h1>金融制度 RAG 问答系统</h1>
+          <p>通义千问 + Milvus · 支持 Word / PDF / 图片 OCR</p>
+        </div>
+      </div>
+      <div class="header-status" id="kbStatus">
+        <span class="status-dot loading"></span>
+        <span class="status-text">检查连接中…</span>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar">
+        <section class="panel">
+          <h2>知识库管理</h2>
+          <p class="panel-desc">上传制度文档，自动 OCR 解析并重建向量库</p>
+
+          <div class="upload-zone" id="uploadZone">
+            <input type="file" id="fileInput" multiple
+              accept=".doc,.docx,.txt,.pdf,.png,.jpg,.jpeg,.bmp" hidden />
+            <div class="upload-icon">📄</div>
+            <p>拖拽文件到此处，或 <button type="button" class="link-btn" id="pickFiles">选择文件</button></p>
+            <p class="upload-hint">支持 doc · docx · txt · pdf · png · jpg · bmp</p>
+          </div>
+
+          <ul class="file-list" id="fileList"></ul>
+
+          <label class="checkbox-row">
+            <input type="checkbox" id="dropOld" checked />
+            <span>重建前删除旧向量库（drop_old）</span>
+          </label>
+
+          <button class="btn btn-primary" id="uploadBtn" disabled>上传并重建知识库</button>
+
+          <div class="rebuild-result hidden" id="rebuildResult"></div>
+        </section>
+
+        <section class="panel panel-compact">
+          <h3>检索设置</h3>
+          <label class="field">
+            <span>检索条数 top_k</span>
+            <input type="number" id="topK" min="1" max="20" value="5" />
+          </label>
+        </section>
+      </aside>
+
+      <main class="chat">
+        <div class="chat-messages" id="chatMessages">
+          <div class="welcome">
+            <h2>欢迎使用</h2>
+            <p>请先在左侧上传制度文档构建知识库，然后在此提问。</p>
+            <div class="welcome-examples">
+              <p>示例问题：</p>
+              <button type="button" class="example-btn" data-q="商业银行资本充足率有什么要求？">商业银行资本充足率有什么要求？</button>
+              <button type="button" class="example-btn" data-q="保险业务经营有哪些规范？">保险业务经营有哪些规范？</button>
+            </div>
+          </div>
+        </div>
+
+        <form class="chat-input" id="chatForm">
+          <textarea id="questionInput" rows="2" placeholder="输入您的问题…" required></textarea>
+          <button type="submit" class="btn btn-send" id="sendBtn">
+            <span>发送</span>
+          </button>
+        </form>
+      </main>
+    </div>
+  </div>
+
+  <div class="toast hidden" id="toast"></div>
+
+  <script src="/static/js/app.js"></script>
+</body>
+</html>

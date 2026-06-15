@@ -1,11 +1,24 @@
 import os
 from dataclasses import dataclass, field
-from typing import List, Tuple
+from typing import List
 
 from docx import Document as DocxDocument
 from langchain_core.documents import Document
 
-SUPPORTED_EXTENSIONS = (".doc", ".docx", ".txt")
+from app.services.ocr_service import ocr_image_to_text, pdf_to_text
+
+SUPPORTED_EXTENSIONS = (
+    ".doc",
+    ".docx",
+    ".txt",
+    ".pdf",
+    ".png",
+    ".jpg",
+    ".jpeg",
+    ".bmp",
+)
+
+IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg", ".bmp")
 
 
 @dataclass
@@ -45,9 +58,11 @@ def parse_word_with_win32(file_path: str) -> str:
 
 def parse_file(file_path: str) -> Document:
     ext = os.path.splitext(file_path)[-1].lower()
+    file_name = os.path.basename(file_path)
+
     if ext == ".docx":
         doc = DocxDocument(file_path)
-        text = "\n".join(p.text for p in doc.paragraphs)
+        text = "\n".join(p.text for p in doc.paragraphs if p.text.strip())
     elif ext == ".doc":
         text = parse_word_with_win32(file_path)
     elif ext == ".txt":
@@ -61,12 +76,23 @@ def parse_file(file_path: str) -> Document:
                 continue
         if text is None:
             raise RuntimeError(f"无法识别文件编码：{file_path}")
+    elif ext == ".pdf":
+        text = pdf_to_text(file_path)
+    elif ext in IMAGE_EXTENSIONS:
+        text = ocr_image_to_text(file_path)
     else:
         raise ValueError(f"不支持的文件类型：{ext}")
 
+    if not text or not text.strip():
+        raise ValueError(f"文件内容为空：{file_path}")
+
     return Document(
         page_content=text,
-        metadata={"source": file_path, "file_name": os.path.basename(file_path)},
+        metadata={
+            "source": file_path,
+            "file_name": file_name,
+            "file_type": ext.lstrip("."),
+        },
     )
 
 

@@ -2,12 +2,15 @@ import os
 import shutil
 from typing import List
 
-from fastapi import APIRouter, File, HTTPException, UploadFile
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile
 
 from app.config import get_settings
 from app.schemas import KBStatusResponse, RebuildKBRequest, RebuildKBResponse
+from app.services.document_parser import SUPPORTED_EXTENSIONS
 from app.services.kb_service import get_kb_service
 from app.services.rag_service import get_rag_service
+
+SUPPORTED_FORMATS_DESC = " / ".join(ext.lstrip(".") for ext in SUPPORTED_EXTENSIONS)
 
 router = APIRouter(prefix="/api/kb", tags=["知识库"])
 
@@ -40,8 +43,11 @@ def rebuild_knowledge_base(body: RebuildKBRequest) -> RebuildKBResponse:
 
 @router.post("/upload", response_model=RebuildKBResponse, summary="上传文档并重建向量库")
 async def upload_and_rebuild(
-    files: List[UploadFile] = File(..., description="doc / docx / txt 文件"),
-    drop_old: bool = True,
+    files: List[UploadFile] = File(
+        ...,
+        description="doc / docx / txt / pdf / png / jpg / jpeg / bmp 文件",
+    ),
+    drop_old: bool = Form(True, description="是否删除已有 collection 后重建"),
 ) -> RebuildKBResponse:
     settings = get_settings()
     upload_root = os.path.abspath(settings.upload_dir)
@@ -54,7 +60,7 @@ async def upload_and_rebuild(
     for upload in files:
         filename = upload.filename or ""
         ext = os.path.splitext(filename)[-1].lower()
-        if ext not in (".doc", ".docx", ".txt"):
+        if ext not in SUPPORTED_EXTENSIONS:
             continue
         dest_path = os.path.join(upload_root, os.path.basename(filename))
         content = await upload.read()
@@ -65,7 +71,7 @@ async def upload_and_rebuild(
     if saved_count == 0:
         raise HTTPException(
             status_code=400,
-            detail="未收到有效文件，仅支持 .doc / .docx / .txt",
+            detail=f"未收到有效文件，仅支持 {SUPPORTED_FORMATS_DESC}",
         )
 
     try:
