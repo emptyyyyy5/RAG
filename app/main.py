@@ -61,6 +61,7 @@ def root():
             "kb_upload": "POST /api/kb/upload",
             "kb_status": "GET /api/kb/status",
             "chat_ask": "POST /api/chat/ask",
+            "chat_ask_stream": "POST /api/chat/ask/stream",
             "chat_retrieve": "POST /api/chat/retrieve",
         },
     }
@@ -78,6 +79,7 @@ def api_info():
             "kb_upload": "POST /api/kb/upload",
             "kb_status": "GET /api/kb/status",
             "chat_ask": "POST /api/chat/ask",
+            "chat_ask_stream": "POST /api/chat/ask/stream",
             "chat_retrieve": "POST /api/chat/retrieve",
         },
     }

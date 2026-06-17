@@ -1,6 +1,8 @@
-from typing import List
+import json
+from typing import Iterator, List
 
 from fastapi import APIRouter, HTTPException
+from fastapi.responses import StreamingResponse
 
 from app.schemas import AskRequest, AskResponse, RetrieveRequest, RetrieveResponse, SourceItem
 from app.services.rag_service import get_rag_service
@@ -25,6 +27,30 @@ def ask_question(body: AskRequest) -> AskResponse:
         question=result["question"],
         answer=result["answer"],
         sources=_to_source_items(result["sources"]),
+    )
+
+
+def _sse_stream(body: AskRequest) -> Iterator[str]:
+    try:
+        for event in get_rag_service().ask_stream(body.question, top_k=body.top_k):
+            yield f"data: {json.dumps(event, ensure_ascii=False)}\n\n"
+        yield f"data: {json.dumps({'type': 'done'})}\n\n"
+    except ValueError as e:
+        yield f"data: {json.dumps({'type': 'error', 'message': str(e)}, ensure_ascii=False)}\n\n"
+    except Exception as e:
+        yield f"data: {json.dumps({'type': 'error', 'message': f'问答失败：{e}'}, ensure_ascii=False)}\n\n"
+
+
+@router.post("/ask/stream", summary="RAG 自然语言问答（流式 SSE）")
+def ask_question_stream(body: AskRequest) -> StreamingResponse:
+    return StreamingResponse(
+        _sse_stream(body),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "Connection": "keep-alive",
+            "X-Accel-Buffering": "no",
+        },
     )
 
 

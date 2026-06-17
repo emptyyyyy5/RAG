@@ -385,6 +385,18 @@ body {
   border-bottom-left-radius: 4px;
 }
 
+.message-bubble.streaming::after {
+  content: "▋";
+  display: inline-block;
+  margin-left: 2px;
+  color: var(--primary);
+  animation: blink 1s step-end infinite;
+}
+
+@keyframes blink {
+  50% { opacity: 0; }
+}
+
 .message-label {
   font-size: 11px;
   color: var(--text-muted);

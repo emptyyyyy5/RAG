@@ -12,6 +12,41 @@ const API = {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ question, top_k: topK }),
     }).then(handleResponse),
+  askStream: async (question, topK, handlers) => {
+    const res = await fetch("/api/chat/ask/stream", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ question, top_k: topK }),
+    });
+
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw new Error(formatError(data.detail) || `请求失败 (${res.status})`);
+    }
+
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+
+      const parts = buffer.split("\n\n");
+      buffer = parts.pop() || "";
+
+      for (const part of parts) {
+        const line = part.trim();
+        if (!line.startsWith("data: ")) continue;
+        const payload = JSON.parse(line.slice(6));
+        if (payload.type === "sources") handlers.onSources?.(payload.sources);
+        else if (payload.type === "token") handlers.onToken?.(payload.content);
+        else if (payload.type === "done") handlers.onDone?.();
+        else if (payload.type === "error") throw new Error(payload.message);
+      }
+    }
+  },
 };
 
 async function handleResponse(res) {
@@ -196,15 +231,29 @@ chatForm.addEventListener("submit", async (e) => {
 
   isAsking = true;
   sendBtn.disabled = true;
-  const typingEl = appendTyping();
+
+  let msgEl = null;
+  let answerText = "";
+  let sources = null;
 
   try {
     const topK = parseInt(topKInput.value, 10) || 5;
-    const data = await API.ask(question, topK);
-    typingEl.remove();
-    appendMessage("assistant", data.answer, data.sources);
+    msgEl = createStreamingMessage();
+
+    await API.askStream(question, topK, {
+      onSources: (s) => {
+        sources = s;
+      },
+      onToken: (token) => {
+        answerText += token;
+        updateStreamingMessage(msgEl, answerText);
+      },
+      onDone: () => {
+        finalizeStreamingMessage(msgEl, sources);
+      },
+    });
   } catch (err) {
-    typingEl.remove();
+    if (msgEl) msgEl.remove();
     appendMessage("assistant", `❌ ${err.message}`);
   } finally {
     isAsking = false;
@@ -233,20 +282,50 @@ function appendMessage(role, text, sources) {
     <div class="message-bubble">${escapeHtml(text)}</div>`;
 
   if (sources?.length) {
-    html += `<div class="sources"><div class="sources-title">引用来源 (${sources.length})</div>`;
-    sources.forEach((s) => {
-      html += `<div class="source-card">
-        <div class="file-name">📎 ${escapeHtml(s.file_name || "未知文件")}</div>
-        <div class="content">${escapeHtml(s.content)}</div>
-      </div>`;
-    });
-    html += `</div>`;
+    html += renderSourcesHtml(sources);
   }
 
   div.innerHTML = html;
   chatMessages.appendChild(div);
   chatMessages.scrollTop = chatMessages.scrollHeight;
   return div;
+}
+
+function renderSourcesHtml(sources) {
+  let html = `<div class="sources"><div class="sources-title">引用来源 (${sources.length})</div>`;
+  sources.forEach((s) => {
+    html += `<div class="source-card">
+      <div class="file-name">📎 ${escapeHtml(s.file_name || "未知文件")}</div>
+      <div class="content">${escapeHtml(s.content)}</div>
+    </div>`;
+  });
+  html += `</div>`;
+  return html;
+}
+
+function createStreamingMessage() {
+  const div = document.createElement("div");
+  div.className = "message assistant";
+  div.innerHTML = `<div class="message-label">助手</div>
+    <div class="message-bubble streaming"></div>`;
+  chatMessages.appendChild(div);
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+  return div;
+}
+
+function updateStreamingMessage(el, text) {
+  const bubble = el.querySelector(".message-bubble");
+  bubble.textContent = text;
+  chatMessages.scrollTop = chatMessages.scrollHeight;
+}
+
+function finalizeStreamingMessage(el, sources) {
+  const bubble = el.querySelector(".message-bubble");
+  bubble.classList.remove("streaming");
+  if (sources?.length) {
+    el.insertAdjacentHTML("beforeend", renderSourcesHtml(sources));
+    chatMessages.scrollTop = chatMessages.scrollHeight;
+  }
 }
 
 function appendTyping() {

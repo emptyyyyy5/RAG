@@ -1,6 +1,6 @@
 import os
 from functools import lru_cache
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Iterator, List, Optional
 
 from langchain_community.chat_models import ChatTongyi
 from langchain_community.embeddings import DashScopeEmbeddings
@@ -104,6 +104,34 @@ class RAGService:
             "answer": answer,
             "sources": self.docs_to_sources(source_docs),
         }
+
+    def ask_stream(
+        self, question: str, top_k: Optional[int] = None
+    ) -> Iterator[Dict[str, Any]]:
+        settings = get_settings()
+        if not settings.dashscope_api_key:
+            raise ValueError("未配置 DASHSCOPE_API_KEY，请在环境变量或 .env 中设置")
+
+        k = top_k or settings.default_top_k
+        vector_store = self.get_vector_store()
+        retriever = vector_store.as_retriever(search_kwargs={"k": k})
+        source_docs = retriever.invoke(question)
+
+        yield {"type": "sources", "sources": self.docs_to_sources(source_docs)}
+
+        prompt = ChatPromptTemplate.from_template(RAG_TEMPLATE)
+        llm = ChatTongyi(
+            model=settings.qwen_model,
+            streaming=True,
+            model_kwargs={"enable_thinking": False},
+        )
+
+        chain = prompt | llm | StrOutputParser()
+        for chunk in chain.stream(
+            {"context": self.format_docs(source_docs), "question": question}
+        ):
+            if chunk:
+                yield {"type": "token", "content": chunk}
 
 
 @lru_cache
